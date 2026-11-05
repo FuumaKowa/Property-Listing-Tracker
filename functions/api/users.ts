@@ -29,7 +29,7 @@ export const onRequestPost = async ({ env, request }: { env: AuthEnv; request: R
     if (!username || !body.password || body.password.length < 8) {
       return json({ error: 'Username and a password of at least 8 characters are required.' }, 400);
     }
-    const role = body.role === 'admin' ? 'admin' : 'user';
+    const role = body.role === 'admin' ? 'admin' : body.role === 'agent' ? 'agent' : 'user';
     const db = getDb(env);
     const passwordHash = await bcrypt.hash(body.password, 12);
     const rows = await db.query(

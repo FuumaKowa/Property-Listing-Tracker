@@ -1,7 +1,7 @@
 import bcrypt from 'bcryptjs';
 import { getDb, getErrorMessage, json, PagesEnv } from './_db';
 
-export type AuthRole = 'super_admin' | 'admin' | 'user';
+export type AuthRole = 'super_admin' | 'admin' | 'agent' | 'user';
 
 export interface AuthUser {
   id: number;

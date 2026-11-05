@@ -138,8 +138,10 @@ export async function importOwners(
       eligible AS MATERIALIZED(SELECT i.* FROM input i WHERE NOT EXISTS(SELECT 1 FROM previous) AND i.choice<>'skip' AND
         (i.choice='append' OR (NOT EXISTS(SELECT 1 FROM public.owner_listings e WHERE ${duplicate("i", "e")}) AND
           NOT EXISTS(SELECT 1 FROM input p WHERE p.row<i.row AND p.choice<>'skip' AND ${duplicate("i", "p")})))),
-      changed AS(INSERT INTO public.owner_listings(owner_name,no_tel,property_name,property_type,property_price,status,updated_by_name,property_link,location,seeding_status)
-        SELECT owner_name,no_tel,property_name,property_type,property_price,status,$4,property_link,location,seeding_status FROM eligible ORDER BY row RETURNING id),
+      changed AS(INSERT INTO public.owner_listings(owner_name,no_tel,property_name,property_type,property_price,status,updated_by_name,property_link,location,seeding_status,assigned_agent_id,assigned_agent_name,assigned_at)
+        SELECT e.owner_name,e.no_tel,e.property_name,e.property_type,e.property_price,e.status,$4,e.property_link,e.location,e.seeding_status,
+          public.owner_new_agent_for_location(e.location),(SELECT coalesce(nullif(u.display_name,''),u.username) FROM auth_users u WHERE u.id=public.owner_new_agent_for_location(e.location)),
+          CASE WHEN public.owner_new_agent_for_location(e.location) IS NULL THEN NULL ELSE now() END FROM eligible e ORDER BY e.row RETURNING id),
       outcome AS(SELECT jsonb_build_object('added',(SELECT count(*)::int FROM changed),'skipped',$5::int-(SELECT count(*)::int FROM changed),
         'createdIds',(SELECT coalesce(jsonb_agg(id),'[]') FROM changed),
         'skippedRows',(SELECT coalesce(jsonb_agg(n ORDER BY n),'[]') FROM generate_series(1,$5::int) n WHERE NOT EXISTS(SELECT 1 FROM eligible e WHERE e.row=n))) AS result),

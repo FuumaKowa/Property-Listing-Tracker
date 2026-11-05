@@ -60,7 +60,7 @@ export const UserManagementModal: React.FC<UserManagementModalProps> = ({ isOpen
     setUsername(item.username);
     setDisplayName(item.displayName || '');
     setPassword('');
-    setRole(item.role === 'admin' ? 'admin' : 'user');
+    setRole(item.role === 'admin' ? 'admin' : item.role === 'agent' ? 'agent' : 'user');
     setError('');
   };
 
@@ -121,6 +121,7 @@ export const UserManagementModal: React.FC<UserManagementModalProps> = ({ isOpen
             </div>
             <select value={role} onChange={(e) => setRole(e.target.value as AuthRole)} className="w-full rounded border border-slate-300 px-3 py-2 text-sm">
               <option value="user">User</option>
+              <option value="agent">Agent · assigned listings only</option>
               <option value="admin">Admin</option>
             </select>
             <button className="w-full rounded bg-indigo-600 px-3 py-2 text-sm font-semibold text-white hover:bg-indigo-700">{editingUser ? 'Save changes' : 'Create user'}</button>

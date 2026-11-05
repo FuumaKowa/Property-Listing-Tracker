@@ -4,6 +4,7 @@ import type { PublicationsServices } from './_publications';
 import { PublicationValidationError, validatePublicationInput } from '../../src/publications';
 
 export async function importPublications(env: AuthEnv, services: PublicationsServices, user: AuthUser, listingId: number, body: Record<string, unknown>) {
+  const scope=user.role==='agent'?` AND assigned_agent_user_id=${user.id}`:'';
   if (!Array.isArray(body.items) || body.items.length < 1 || body.items.length > 100)
     throw new PublicationValidationError('Select between 1 and 100 links to import.');
   const items = body.items.map(item => {
@@ -27,13 +28,13 @@ export async function importPublications(env: AuthEnv, services: PublicationsSer
   // READ COMMITTED statement sees its links. A lock inside one CTE alone would use
   // an older snapshot and could allow two concurrent imports to insert duplicates.
   const [parent, outcome, links] = await services.transact(env, [
-    {sql: 'SELECT id, archived_at FROM listings WHERE id=$1 FOR UPDATE', params: [listingId]},
+    {sql: `SELECT id,archived_at FROM listings WHERE id=$1${scope} FOR UPDATE`, params: [listingId]},
     {sql: `WITH input AS MATERIALIZED (
         SELECT * FROM jsonb_to_recordset($2::jsonb) AS x("channelId" integer, url text, label text, notes text, "existingUrls" text[])
       ), channels AS MATERIALIZED (
         SELECT c.id FROM publication_channels c WHERE c.id IN (SELECT "channelId" FROM input) AND c.archived_at IS NULL ORDER BY c.id FOR SHARE
       ), eligible AS (
-        SELECT id FROM listings WHERE id=$1 AND archived_at IS NULL
+        SELECT id FROM listings WHERE id=$1 AND archived_at IS NULL${scope}
           AND NOT EXISTS (SELECT 1 FROM input i WHERE NOT EXISTS (SELECT 1 FROM channels c WHERE c.id=i."channelId"))
       ), changed AS (
         INSERT INTO listing_publications(listing_id, channel_id, url, label, notes)

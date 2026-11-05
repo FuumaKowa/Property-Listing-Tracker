@@ -35,6 +35,7 @@ export async function handleIclickWorkspace({request,env}:{request:Request;env:I
    if(origin&&origin!==new URL(request.url).origin)return fail('Cross-origin requests are not allowed.',403);
   }
   const user=await services.authenticate(request,env);if(!user)return fail('Sign in to edit IClick listings.',401);
+  if(user.role==='agent')return fail('Agent accounts use the assigned listings workspace.',403);
   const db=services.connect(env),path=route(request),match=path.match(/^listings\/([1-9]\d*)(?:\/images(?:\/([a-f0-9-]{36}\.(?:jpg|png|webp)))?)?$/i);
   if(path==='listings'&&request.method==='GET'){
    const url=new URL(request.url),rawLimit=Number(url.searchParams.get('limit')||50),limit=Number.isSafeInteger(rawLimit)?Math.min(100,Math.max(1,rawLimit)):50,cursorRaw=url.searchParams.get('cursor'),cursor=cursorRaw===null?0:Number(cursorRaw),query=(url.searchParams.get('q')||'').trim().slice(0,120),category=url.searchParams.get('category')||'all',completeness=url.searchParams.get('completeness')||'all';

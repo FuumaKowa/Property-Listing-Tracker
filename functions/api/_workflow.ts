@@ -39,6 +39,7 @@ function fileExtension(data:Uint8Array,mime:string){
 export async function handleWorkflow({request,env}:{request:Request;env:WorkflowEnv},services:WorkflowServices=production):Promise<Response>{
  try{
   const actualAccount=await services.authenticate(request,env);if(!actualAccount)return response({error:'Sign in to open the marketing workflow.'},401);
+  if(actualAccount.role==='agent')return response({error:'Agent accounts use the assigned listings workspace.'},403);
   const db=services.connect(env),url=new URL(request.url),route=url.pathname.replace(/^\/api\/workflow\/?/,'');
   const media=env.WORKFLOW_MEDIA||neonWorkflowBucket(env.NEON_STORAGE_CONFIG);
   const roster=await db.query("SELECT u.id,coalesce(nullif(u.display_name,''),u.username) AS name,CASE WHEN u.role='super_admin' THEN 'super_admin' ELSE coalesce(r.role,'viewer') END AS role FROM auth_users u LEFT JOIN marketing_workflow_roles r ON r.user_id=u.id ORDER BY u.id") as WorkflowUser[];

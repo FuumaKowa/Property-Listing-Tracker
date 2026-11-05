@@ -18,6 +18,7 @@ import { MasterPropertyGrid } from './components/MasterPropertyGrid';
 import { ListingFormModal } from './components/Modals/ListingFormModal';
 import { AuditTrailModal } from './components/Modals/AuditTrailModal';
 import { UserManagementModal } from './components/UserManagementModal';
+import { AgentWorkspace } from './components/AgentWorkspace';
 import { useAuth } from './context/AuthContext';
 import {
   fetchListingsFromCloudSql,
@@ -33,13 +34,24 @@ export default function App() {
 }
 function AuthenticatedApp() {
   const { user, loading } = useAuth();
-  if ((import.meta as ImportMeta & { env?: { DEV?: boolean } }).env?.DEV && new URLSearchParams(window.location.search).get('preview') === 'iclick') {
+  const isDev = (import.meta as ImportMeta & { env?: { DEV?: boolean } }).env?.DEV === true;
+  if (isDev && new URLSearchParams(window.location.search).get('preview') === 'iclick') {
     return <Suspense fallback={<div className="p-8 text-sm text-slate-600">Opening local IClick preview…</div>}><IclickWorkspace preview/></Suspense>;
   }
   if (loading) {
     return <div className="flex h-screen items-center justify-center bg-slate-100 text-sm text-slate-600">Loading sign in...</div>;
   }
-  return user ? window.location.pathname==='/workflow'?<Suspense fallback={<div>Opening workflow…</div>}><WorkflowApp/></Suspense>:<Workspace /> : <LoginScreen />;
+  const previewAgents = isDev && new URLSearchParams(window.location.search).get('preview') === 'agents';
+  return user ? <>{previewAgents && <AgentPreviewSwitcher userId={user.id}/>} {user.role === 'agent' ? <AgentWorkspace/> : window.location.pathname==='/workflow'?<Suspense fallback={<div>Opening workflow…</div>}><WorkflowApp/></Suspense>:<Workspace />}</> : <LoginScreen />;
+}
+
+function AgentPreviewSwitcher({userId}:{userId:number}) {
+  const [busy,setBusy]=useState(false);
+  const select=async(id:number)=>{setBusy(true);await fetch('/__preview/user',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id})});window.location.reload();};
+  return <div className="fixed bottom-3 right-3 z-[100] flex flex-wrap items-center gap-2 rounded-xl border border-indigo-200 bg-white/95 p-2 shadow-xl backdrop-blur">
+    <span className="px-1 text-xs font-semibold text-slate-600">Local preview account</span>
+    {[{id:1,label:'Admin · all listings'},{id:7,label:'Mahiza · Puncak Alam'},{id:8,label:'Afiqah · Rawang'},{id:9,label:'Fatimah · Sungai Buloh'},{id:10,label:'Aida · Kota Damansara'}].map(option=><button key={option.id} disabled={busy} className={`rounded-lg px-2.5 py-1.5 text-xs font-semibold ${userId===option.id?'bg-indigo-700 text-white':'bg-slate-100 text-slate-700 hover:bg-indigo-50'}`} onClick={()=>void select(option.id)}>{option.label}</button>)}
+  </div>;
 }
 
 function Workspace() {

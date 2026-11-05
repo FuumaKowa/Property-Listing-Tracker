@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 
-export type AuthRole = 'super_admin' | 'admin' | 'user';
+export type AuthRole = 'super_admin' | 'admin' | 'agent' | 'user';
 
 export interface SessionUser {
   id: number;

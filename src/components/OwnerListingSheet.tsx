@@ -30,7 +30,8 @@ function OwnerOverdueBadge(){return <span className="inline-flex items-center ga
 const button = "ui-button";
 export function OwnerListingSheet({onListingsChanged}:{onListingsChanged?:()=>void}) {
   const { user } = useAuth(),
-    admin = !!user && ["admin", "super_admin"].includes(user.role);
+    admin = !!user && ["admin", "super_admin"].includes(user.role),
+    isAssignedAgent = user?.role === 'agent';
   const [rows, setRows] = useState<OwnerListing[]>([]),
     [settings, setSettings] = useState<OwnerAssignmentSettings>({
       rules: [],
@@ -109,12 +110,12 @@ export function OwnerListingSheet({onListingsChanged}:{onListingsChanged?:()=>vo
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
-            <button className={button} onClick={() => setShowSummaryImport(true)}>
+            {!isAssignedAgent&&<button className={button} onClick={() => setShowSummaryImport(true)}>
               Paste listing report
-            </button>
-            <button className={button} onClick={() => setShowImport(true)}>
+            </button>}
+            {!isAssignedAgent&&<button className={button} onClick={() => setShowImport(true)}>
               Import Excel / CSV
-            </button>
+            </button>}
             {admin && (
               <button className={button} onClick={() => setShowRules(true)}>
                 Assignment rules
@@ -135,7 +136,7 @@ export function OwnerListingSheet({onListingsChanged}:{onListingsChanged?:()=>vo
           <button type="button" aria-label={filtersOpen ? 'Hide owner search and filters' : 'Show owner search and filters'} aria-expanded={filtersOpen} aria-controls="owner-search-filters" className={button+" inline-flex items-center gap-2"} onClick={()=>setFiltersOpen(open=>!open)}><SlidersHorizontal size={15}/> Search &amp; filters{activeFilterCount>0&&<span className="rounded-full bg-indigo-100 px-1.5 text-indigo-800">{activeFilterCount} active</span>}{filtersOpen?<ChevronDown size={15}/>:<ChevronRight size={15}/>}</button>
         </div>
         {filtersOpen&&<div id="owner-search-filters" className="space-y-3">
-        <div className="flex flex-wrap items-center gap-2">
+        {!isAssignedAgent&&<div className="flex flex-wrap items-center gap-2">
           <button
             className={button + " text-amber-800"}
             aria-pressed={alertOnly}
@@ -156,7 +157,7 @@ export function OwnerListingSheet({onListingsChanged}:{onListingsChanged?:()=>vo
             Admin can reassign overdue listings. Listed and rejected records do
             not alert.
           </span>
-        </div>
+        </div>}
         <div className="flex flex-wrap gap-2">
           <input
             className="ui-input max-w-sm"
@@ -187,7 +188,7 @@ export function OwnerListingSheet({onListingsChanged}:{onListingsChanged?:()=>vo
               <option key={v}>{v}</option>
             ))}
           </select>
-          <select
+          {!isAssignedAgent&&<select
             className={button}
             aria-label="Filter assigned agent"
             value={agent}
@@ -200,7 +201,7 @@ export function OwnerListingSheet({onListingsChanged}:{onListingsChanged?:()=>vo
                 {a.name} ({results.agentCounts[String(a.id)] || 0})
               </option>
             ))}
-          </select>
+          </select>}
           <button
             className={button}
             onClick={() => {
@@ -394,13 +395,13 @@ export function OwnerListingSheet({onListingsChanged}:{onListingsChanged?:()=>vo
           }}
         />
       )}
-      {showImport && (
+      {showImport && !isAssignedAgent && (
         <OwnerImportModal
           onClose={() => setShowImport(false)}
           onImported={() => void refresh()}
         />
       )}
-      {showSummaryImport && (
+      {showSummaryImport && !isAssignedAgent && (
         <OwnerSummaryReportImport owners={rows} onClose={() => setShowSummaryImport(false)} onImported={() => { void refresh(); onListingsChanged?.(); }} />
       )}
       {showRules && (

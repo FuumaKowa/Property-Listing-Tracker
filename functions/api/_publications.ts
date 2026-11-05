@@ -62,6 +62,7 @@ export async function handlePublications(
       return await importPublications(env, services, user, routeId(context.listingId), body);
     }
     if (resource === "channels") {
+      if(user.role==='agent'&&method!=='GET')return error('Only Admins can manage publication channels.',403);
       if (method === "GET" && !context.id)
         return success(
           await db.query(
@@ -102,14 +103,14 @@ export async function handlePublications(
       const ids = [...new Set(values.map(routeId))];
       return success(
         await db.query(
-          `SELECT p.listing_id AS "listingId", count(*)::int AS count, array_agg(DISTINCT c.name ORDER BY c.name) AS channels FROM listing_publications p JOIN publication_channels c ON c.id=p.channel_id WHERE p.listing_id=ANY($1::int[]) GROUP BY p.listing_id`,
-          [ids],
+          `SELECT p.listing_id AS "listingId",count(*)::int AS count,array_agg(DISTINCT c.name ORDER BY c.name) AS channels FROM listing_publications p JOIN publication_channels c ON c.id=p.channel_id JOIN listings l ON l.id=p.listing_id WHERE p.listing_id=ANY($1::int[]) AND ($2::int IS NULL OR l.assigned_agent_user_id=$2) GROUP BY p.listing_id`,
+          [ids,user.role==='agent'?user.id:null],
         ),
       );
     } else if (resource === "publications") {
       const listingId = routeId(context.listingId);
       if (
-        !(await db.query("SELECT id FROM listings WHERE id=$1", [listingId]))[0]
+        !(await db.query("SELECT id FROM listings WHERE id=$1 AND ($2::int IS NULL OR assigned_agent_user_id=$2)", [listingId,user.role==='agent'?user.id:null]))[0]
       )
         return error("Listing not found.", 404);
       if (method === "GET" && !context.id)

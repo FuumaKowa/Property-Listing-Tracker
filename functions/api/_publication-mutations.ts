@@ -7,7 +7,7 @@ export async function mutatePublication(db:ReturnType<PublicationsServices['conn
  if(method!=='POST'&&(!Number.isInteger(body.version)||Number(body.version)<1))return error('Refresh the property card before saving. A current advertisement version is required.',428);
  const input=method==='DELETE'?null:validatePublicationInput(body);
  const params=[listingId,id||null,body.version||null,String(user.id),user.displayName||user.username,input?.channelId??null,input?.url??null,input?.label??null,input?.notes??null];
- const parent='parent AS MATERIALIZED (SELECT id FROM listings WHERE id=$1 AND archived_at IS NULL FOR UPDATE)';
+ const parent=`parent AS MATERIALIZED (SELECT id FROM listings WHERE id=$1 AND archived_at IS NULL ${user.role==='agent'?`AND assigned_agent_user_id=${user.id}`:''} FOR UPDATE)`;
  const old='old AS MATERIALIZED (SELECT p.* FROM listing_publications p JOIN parent ON parent.id=p.listing_id WHERE p.id=$2 FOR UPDATE OF p)';
  const channel='channel AS MATERIALIZED (SELECT id,archived_at FROM publication_channels WHERE id=$6 FOR UPDATE)';
  let query:string;

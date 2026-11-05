@@ -17,6 +17,8 @@ export const listingColumns = `
   version,
   archived_at AS "archivedAt",
   archived_by_name AS "archivedByName",
+  assigned_agent_user_id AS "assignedAgentUserId",
+  (SELECT coalesce(nullif(u.display_name,''),u.username) FROM auth_users u WHERE u.id=assigned_agent_user_id) AS "assignedAgentName",
   property,
   project_category AS "projectCategory",
   location,

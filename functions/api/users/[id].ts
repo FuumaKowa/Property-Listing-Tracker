@@ -25,7 +25,7 @@ export const onRequestPatch = async ({ env, request, params }: { env: AuthEnv; r
 
     const db = getDb(env);
     const passwordHash = body.password ? await bcrypt.hash(body.password, 12) : null;
-    const role = body.role === 'admin' ? 'admin' : 'user';
+    const role = body.role === 'admin' ? 'admin' : body.role === 'agent' ? 'agent' : 'user';
     const rows = await db.query(
       `UPDATE auth_users
        SET username = $1,

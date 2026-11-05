@@ -32,6 +32,8 @@ export interface PropertyListing {
   pm: string;
   createdByUserId?: string | null;
   createdByName?: string | null;
+  assignedAgentUserId?: number | null;
+  assignedAgentName?: string | null;
   isPriority?: boolean;
   negotiator?: string;
   agent?: string;
