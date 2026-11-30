@@ -38,9 +38,22 @@ export default function WorkflowApp(){
   useEffect(()=>{
     if(!session||busy||dirty||!hasRunningJobs)return;
     let stopped=false,inFlight=false;
-    const timer=setInterval(async()=>{if(inFlight)return;inFlight=true;try{const data=await request('/listings');if(!stopped)setListings(data.listings);}catch{if(!stopped)setNotice({error:true,text:'Progress could not refresh. The worker continues independently; use Refresh to reconnect.'});}finally{inFlight=false;}},3000);
+    const versions=new Map(listings.map(({id,version})=>[id,version]));
+    const timer=setInterval(async()=>{
+      if(inFlight||document.hidden)return;
+      inFlight=true;
+      try{
+        const {revisions}=await request('/listing-revisions') as {revisions:Array<Pick<WorkflowListing,'id'|'version'>>};
+        if(stopped)return;
+        if(revisions.length===versions.size&&revisions.every(({id,version})=>versions.get(id)===version))return;
+        const data=await request('/listings');
+        if(!stopped)setListings(data.listings);
+      }catch{
+        if(!stopped)setNotice({error:true,text:'Progress could not refresh. The worker continues independently; use Refresh to reconnect.'});
+      }finally{inFlight=false;}
+    },3000);
     return ()=>{stopped=true;clearInterval(timer);};
-  },[session,busy,dirty,hasRunningJobs]);
+  },[session,busy,dirty,hasRunningJobs,listings]);
   const leaveDraft=()=>!dirty||window.confirm('You have unsaved changes in this view. Discard them and continue?');
   function navigate(id:string|null,nextTab='Brief'){if(!leaveDraft())return;setSelectedId(id);setTab(nextTab);setMatchReview(null);setLinkChoices({});clearDirty();setNotice(null);window.scrollTo({top:0});}
   async function openExisting(id:string){if(!leaveDraft())return;setBusy(true);try{const rows=(await request('/listings')).listings as WorkflowListing[];setListings(rows);if(!rows.some(w=>w.id===id))throw new Error('This workflow is no longer available. Return to the board and refresh.');setSelectedId(id);setTab('Brief');setMatchReview(null);setLinkChoices({});clearDirty();setNotice(null);window.scrollTo({top:0});}catch(e){setNotice({error:true,text:(e as Error).message});}finally{setBusy(false);}}

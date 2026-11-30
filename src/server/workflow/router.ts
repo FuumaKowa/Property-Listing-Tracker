@@ -39,6 +39,7 @@ export function createWorkflowRouter(store:LocalWorkflowStore,authenticate:(req:
     const target=previewUsers.find(u=>u.id===req.body?.userId);if(!target)return res.status(400).json({error:'Choose an existing preview user.'});
     await store.recordSwitch(s.actual.name,s.effective.name,target.name);s.effective={...target};return res.json(payload(s));
   }));
+  router.get('/listing-revisions',(_req,res)=>res.json({revisions:store.list().map(({id,version})=>({id,version}))}));
   router.get('/listings',(_req,res)=>res.json({listings:store.list(),channels:workflowChannels,users:previewUsers}));
   router.post('/listings',safe(async(req,res)=>res.status(201).json({listing:await store.create(req.body?.brief,context(res))})));
   router.post('/listings/:id/actions',safe(async(req,res)=>{

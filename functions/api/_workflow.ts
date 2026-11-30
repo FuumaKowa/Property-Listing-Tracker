@@ -57,6 +57,7 @@ export async function handleWorkflow({request,env}:{request:Request;env:Workflow
   }
   const context:WorkflowContext={actual,effective},store=new DatabaseWorkflowStore(db,services.transact(env),roster);
   if(route==='session'&&request.method==='GET')return response(payload());
+  if(route==='listing-revisions'&&request.method==='GET')return response({revisions:await store.listRevisions()});
   if(route==='listings'&&request.method==='GET')return response({listings:await store.list(),channels:workflowChannels});
   if(route==='listing-link'&&request.method==='GET'){
    const id=Number(url.searchParams.get('listingId')),ownerId=Number(url.searchParams.get('ownerId'));

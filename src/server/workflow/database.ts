@@ -5,6 +5,9 @@ export type WorkflowTransaction=<T>(fn:(db:WorkflowDb)=>Promise<T>)=>Promise<T>;
 export class DatabaseWorkflowStore {
  constructor(private db:WorkflowDb,private transact:WorkflowTransaction,private users:WorkflowUser[]){}
  async list(){return (await this.db.query('SELECT data FROM marketing_workflows ORDER BY updated_at DESC')).map(r=>r.data as WorkflowListing);}
+ async listRevisions():Promise<Array<Pick<WorkflowListing,'id'|'version'>>>{
+  return (await this.db.query('SELECT id, version FROM marketing_workflows')).map(row=>({id:row.id,version:row.version}));
+ }
  async pendingProduction(){return (await this.db.query("SELECT data FROM marketing_workflows WHERE data->'production'->>'status' IN ('queued','running') ORDER BY updated_at ASC LIMIT 100")).map(r=>r.data as WorkflowListing);}
  async get(id:string){const row=(await this.db.query('SELECT data FROM marketing_workflows WHERE id=$1',[id]))[0];if(!row)throw new WorkflowSyncError('Workflow not found.',404);return row.data as WorkflowListing;}
  private async lock(db:WorkflowDb){

@@ -29,6 +29,7 @@ try{
  await switchTo(10);assert.equal((await session('other-daniel-session')).effective.id,1,'Switching stays in the original browser session');
  const brief={...seedWorkflow()[0].brief,reference:'WTS-202610-PRODUCTION-TEST',property:'Synthetic API property',sourceUrl:'',phone:'0190000001',permission:true,tasks:[]};
  let r=await call('listings','POST',{brief});assert.equal(r.status,201,await r.clone().text());let w=(await r.json()).listing;
+ assert.deepEqual(await (await call('listing-revisions')).json(),{revisions:[{id:w.id,version:w.version}]});
  assert.deepEqual(w.assignees,{coordinator:10,producer:3,reviewer:5,publisher:2});
  assert.equal((await call(`listings/${w.id}/actions`,'POST',{version:w.version,productionWorker:true,action:{type:'productionWorker',operation:'claim',runId:'forged'}})).status,403);
  assert.equal((await call(`listings/${w.id}/actions`,'POST',{version:w.version,action:{type:'startProduction',provider:'template'}})).status,503);

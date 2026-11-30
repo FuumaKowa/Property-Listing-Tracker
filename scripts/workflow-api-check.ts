@@ -19,6 +19,8 @@ try{
   assert.equal((await req('/switch',{userId:2},{'X-Workflow-CSRF':''})).status,403);
   assert.equal((await req('/switch',{userId:2})).status,200);
   let w=(await (await req('/listings')).json()).listings[0];
+  const revisions=await (await req('/listing-revisions')).json();
+  assert.deepEqual(revisions.revisions.find((row:{id:string})=>row.id===w.id),{id:w.id,version:w.version});
   assert.equal((await req(`/listings/${w.id}/actions`,{version:w.version,action:{type:'productionWorker',operation:'claim',runId:'forged'},productionWorker:true})).status,403);
   assert.equal((await req(`/listings/${w.id}/actions`,{version:w.version,action:{type:'startProduction',provider:'template'}})).status,503);
   assert.equal((await req(`/listings/${w.id}/actions`,{version:w.version,action:{type:'handoff'}})).status,200);
