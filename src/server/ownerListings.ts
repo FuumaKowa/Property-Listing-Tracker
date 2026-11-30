@@ -15,13 +15,14 @@ export function createOwnerListingsRouter(
       "/listings/report",
       "/owner-listings/import",
       "/owner-listings/summary-report",
+      "/owner-listings/contact-history",
       "/owner-listings",
       "/owner-listings/:id",
       "/owner-listings/:id/:action",
     ],
     async (req, res) => {
       const action =
-        req.path === '/listings/report' ? 'listing-report' : req.path === '/owner-listings/summary-report' ? 'summary-report' : req.path === "/owner-listings/import"
+        req.path === '/owner-listings/contact-history' ? 'contact-history' : req.path === '/listings/report' ? 'listing-report' : req.path === '/owner-listings/summary-report' ? 'summary-report' : req.path === "/owner-listings/import"
           ? "import"
           : req.path === "/owner-assignment-settings"
             ? "settings"

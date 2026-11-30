@@ -38,18 +38,44 @@ export async function readOwnerListings(db: OwnerListingDb): Promise<OwnerListin
 // Keep large collection decoding and JSON serialization out of the Pages Worker.
 // Return text (not a PostgreSQL JSON type), so the driver transports one string.
 // Explicit UTC dates retain the existing Date.toJSON() wire contract, including nulls.
-export async function readOwnerListingsResponse(db: OwnerListingDb, agentId?: number): Promise<string> {
-  const dateJson = (column: string) => `to_char(${column} AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`;
+const dateJson = (column: string) => `to_char(${column} AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`;
+const wireDates = (alias: string) => `jsonb_build_object(
+  'createdAt',${dateJson(alias+'."createdAt"')},'assignedAt',${dateJson(alias+'."assignedAt"')},
+  'lastAgentActivityAt',${dateJson(alias+'."lastAgentActivityAt"')},'activityDueAt',${dateJson(alias+'."activityDueAt"')})`;
+export async function readOwnerListingsResponse(db: OwnerListingDb, agentId?: number, ownerId?: number): Promise<string> {
+  const params:unknown[]=[],where:string[]=[];
+  if(agentId!==undefined){params.push(agentId);where.push('assigned_agent_id=$'+params.length);}
+  if(ownerId!==undefined){params.push(ownerId);where.push('id=$'+params.length);}
   const rows = await db.query(`SELECT json_build_object('success',true,'data',
-    coalesce(json_agg(to_jsonb(r) || jsonb_build_object(
-      'createdAt',${dateJson('r."createdAt"')},
-      'assignedAt',${dateJson('r."assignedAt"')},
-      'lastAgentActivityAt',${dateJson('r."lastAgentActivityAt"')},
-      'activityDueAt',${dateJson('r."activityDueAt"')}
-    ) ORDER BY r.id),'[]'::json))::text AS payload
-    FROM (SELECT ${columns} FROM owner_listings ${agentId===undefined?'':'WHERE assigned_agent_id=$1'}) r`,
-    agentId===undefined?[]:[agentId]);
+    coalesce(json_agg(to_jsonb(r) || ${wireDates('r')} ORDER BY r.id),'[]'::json))::text AS payload
+    FROM (SELECT ${columns} FROM owner_listings ${where.length?'WHERE '+where.join(' AND '):''}) r`,params);
   const payload=rows[0]?.payload;
   if (typeof payload!=='string') throw new Error('Owner listing response is unavailable.');
+  return payload;
+}
+
+// Complete fresh contact history without transferring property descriptions,
+// links, assignments and prices for every normal row on every safety check.
+// Invalid phone rows retain full identity for fail-closed client validation.
+export async function readOwnerContactHistoryResponse(db:OwnerListingDb,agentId?:number):Promise<string>{
+  // Match the browser's ECMAScript whitespace rules, including pasted NBSP
+  // and narrow spaces; PostgreSQL POSIX whitespace varies by server locale.
+  const whitespace='\t\n\v\f\r\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000\ufeff';
+  const rows=await db.query(`WITH scoped AS (
+    SELECT ${columns},btrim(translate(no_tel,'${whitespace}',repeat(' ',${whitespace.length}))) AS trimmed,
+      regexp_replace(no_tel,'[^0-9]','','g') AS digits
+    FROM owner_listings ${agentId===undefined?'':'WHERE assigned_agent_id=$1'}
+  ),normalized AS (
+    SELECT *,CASE WHEN left(digits,1)='0' THEN '60'||substr(digits,2) ELSE digits END AS _phone FROM scoped
+  ),r AS (
+    SELECT *,coalesce(trimmed ~ '^[+]?[0-9 ().-]+$' AND _phone ~ '^601[0-9]{8,9}$',false) AS _valid FROM normalized
+  ) SELECT json_build_object('success',true,'data',json_build_object('complete',true,
+    'blocked_phones',coalesce((SELECT json_agg(n ORDER BY n) FROM (
+      SELECT DISTINCT _phone AS n FROM r WHERE _valid AND "seedingStatus" IS NOT NULL AND "seedingStatus" NOT IN ('Invalid link','Not started')
+    ) blocked),'[]'::json),
+    'invalid_rows',coalesce((SELECT json_agg((to_jsonb(r)-'trimmed'-'digits'-'_phone'-'_valid') || ${wireDates('r')} ORDER BY id) FROM r WHERE NOT _valid),'[]'::json)
+  ))::text AS payload`,agentId===undefined?[]:[agentId]);
+  const payload=rows[0]?.payload;
+  if(typeof payload!=='string')throw new Error('Owner contact history is unavailable.');
   return payload;
 }

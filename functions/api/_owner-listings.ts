@@ -4,6 +4,7 @@ import {
   type OwnerListingDb,
   ownerColumns,
   readOwnerListingsResponse,
+  readOwnerContactHistoryResponse,
 } from "../../src/db/ownerListings";
 import { validateOwnerListing, OWNER_STATUSES, OWNER_SEEDING_STAGES } from "../../src/ownerListing";
 import { importOwners } from "./_owner-import";
@@ -125,9 +126,14 @@ export async function handleOwnerListings(
       const changedRule=results[0]?.[0];
       return changedRule ? json({success:true,data:changedRule}) : fail('Rule not found.',404);
     }
-    if (method === "GET" && !id && !action) {
-      const payload=await readOwnerListingsResponse(db,agent?user.id:undefined);
-      return new Response(payload,{headers:{'Content-Type':'application/json'}});
+    if(action==='contact-history'){
+      if(method!=='GET')return fail('Method not allowed.',405);
+      return new Response(await readOwnerContactHistoryResponse(db,agent?user.id:undefined),{headers:{'Content-Type':'application/json','Cache-Control':'no-store'}});
+    }
+    if (method === "GET" && !action) {
+      const payload=await readOwnerListingsResponse(db,agent?user.id:undefined,id);
+      if(id&&JSON.parse(payload).data.length===0)return fail('Owner listing not found.',404);
+      return new Response(payload,{headers:{'Content-Type':'application/json','Cache-Control':'no-store'}});
     }
     if (action === "history" && id && method === "GET")
       return json({
