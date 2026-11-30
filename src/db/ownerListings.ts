@@ -34,3 +34,22 @@ const columns=ownerColumns;
 export async function readOwnerListings(db: OwnerListingDb): Promise<OwnerListing[]> {
   return await db.query(`SELECT ${columns} FROM owner_listings ORDER BY id`) as unknown as OwnerListing[];
 }
+
+// Keep large collection decoding and JSON serialization out of the Pages Worker.
+// Return text (not a PostgreSQL JSON type), so the driver transports one string.
+// Explicit UTC dates retain the existing Date.toJSON() wire contract, including nulls.
+export async function readOwnerListingsResponse(db: OwnerListingDb, agentId?: number): Promise<string> {
+  const dateJson = (column: string) => `to_char(${column} AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`;
+  const rows = await db.query(`SELECT json_build_object('success',true,'data',
+    coalesce(json_agg(to_jsonb(r) || jsonb_build_object(
+      'createdAt',${dateJson('r."createdAt"')},
+      'assignedAt',${dateJson('r."assignedAt"')},
+      'lastAgentActivityAt',${dateJson('r."lastAgentActivityAt"')},
+      'activityDueAt',${dateJson('r."activityDueAt"')}
+    ) ORDER BY r.id),'[]'::json))::text AS payload
+    FROM (SELECT ${columns} FROM owner_listings ${agentId===undefined?'':'WHERE assigned_agent_id=$1'}) r`,
+    agentId===undefined?[]:[agentId]);
+  const payload=rows[0]?.payload;
+  if (typeof payload!=='string') throw new Error('Owner listing response is unavailable.');
+  return payload;
+}

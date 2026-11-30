@@ -3,7 +3,7 @@ import { getDb, json } from "./_db";
 import {
   type OwnerListingDb,
   ownerColumns,
-  readOwnerListings,
+  readOwnerListingsResponse,
 } from "../../src/db/ownerListings";
 import { validateOwnerListing, OWNER_STATUSES, OWNER_SEEDING_STAGES } from "../../src/ownerListing";
 import { importOwners } from "./_owner-import";
@@ -126,10 +126,8 @@ export async function handleOwnerListings(
       return changedRule ? json({success:true,data:changedRule}) : fail('Rule not found.',404);
     }
     if (method === "GET" && !id && !action) {
-      const data=agent
-        ? await db.query(`SELECT ${ownerColumns} FROM owner_listings WHERE assigned_agent_id=$1 ORDER BY id`,[user.id])
-        : await readOwnerListings(db);
-      return json({ success: true, data });
+      const payload=await readOwnerListingsResponse(db,agent?user.id:undefined);
+      return new Response(payload,{headers:{'Content-Type':'application/json'}});
     }
     if (action === "history" && id && method === "GET")
       return json({
